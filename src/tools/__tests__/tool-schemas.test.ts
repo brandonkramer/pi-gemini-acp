@@ -50,9 +50,10 @@ function findTool(name: string) {
 }
 
 describe("registered Gemini tool JSON schemas", () => {
-	it("declares type string on every enum property across all registered tools", () => {
+	it("declares an explicit type on every schema node across all registered tools", () => {
 		const issues: string[] = [];
 		for (const tool of geminiAcpTools) {
+			collectNodesWithoutType(tool.parameters as SchemaNode, tool.name, issues);
 			collectEnumNodesWithoutType(tool.parameters as SchemaNode, tool.name, issues);
 		}
 		expect(issues).toEqual([]);
@@ -107,13 +108,30 @@ describe("registered Gemini tool JSON schemas", () => {
 				arguments: { action: "get", responseId: "r1", view: "overview" },
 			}),
 		).toMatchObject({ action: "get", responseId: "r1", view: "overview" });
+
+		expect(
+			validateToolArguments(resultsTool, {
+				type: "toolCall",
+				id: "results-recall-ok",
+				name: "gemini_results",
+				arguments: { action: "recall", query: "python", tool: ["gemini_search"] },
+			}),
+		).toMatchObject({ action: "recall", query: "python", tool: ["gemini_search"] });
+
+		// A single tool name, as the old "string|string[]" schema allowed,
+		// is still accepted: validation wraps it in an array.
+		expect(
+			validateToolArguments(resultsTool, {
+				type: "toolCall",
+				id: "results-recall-single",
+				name: "gemini_results",
+				arguments: { action: "recall", query: "python", tool: "gemini_search" },
+			}),
+		).toMatchObject({ action: "recall", query: "python", tool: ["gemini_search"] });
 	});
 
-	it("declares an explicit type on every gemini_ask property and validates task payloads", () => {
+	it("validates structured gemini_ask task payloads through pi-ai", () => {
 		const askTool = findTool("gemini_ask");
-		const issues: string[] = [];
-		collectNodesWithoutType(askTool.parameters as SchemaNode, askTool.name, issues);
-		expect(issues).toEqual([]);
 
 		expect(
 			validateToolArguments(askTool, {

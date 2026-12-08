@@ -21,7 +21,9 @@ export const geminiResultsSchema = Type.Object({
 	k: Type.Optional(Type.Number({ minimum: 1, maximum: 20 })),
 	minScore: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
 	since: Type.Optional(Type.String()),
-	tool: Type.Optional(Type.Any({ description: "string|string[]" })),
+	tool: Type.Optional(
+		Type.Array(Type.String(), { description: "Gemini tool name(s) to filter by." }),
+	),
 	bypassCache: Type.Optional(Type.Boolean()),
 });
 
