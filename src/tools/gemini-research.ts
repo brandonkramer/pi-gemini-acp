@@ -1,4 +1,4 @@
-import { type Static, Type } from "@earendil-works/pi-ai";
+import { type Static, StringEnum, Type } from "@earendil-works/pi-ai";
 
 import { type ResearchProgressUpdate, runResearch } from "../research/run.ts";
 import type {
@@ -22,7 +22,7 @@ import {
 } from "./gemini-rendering.ts";
 import { errorResult, toolResult } from "./result.ts";
 
-const hydrationModeSchema = Type.Enum({ none: "none", fetch: "fetch" });
+const hydrationModeSchema = StringEnum(["none", "fetch"] as const);
 
 export const geminiAcpResearchSchema = Type.Object({
 	query: Type.String(),
@@ -68,7 +68,7 @@ export const geminiAcpResearchTool = defineGeminiTool({
 				const result = await runResearch(
 					{
 						...params,
-						hydrationMode: params.hydrationMode as "none" | "fetch" | undefined,
+						hydrationMode: params.hydrationMode,
 						hydrateSources: params.hydrationMode === "fetch" ? true : params.hydrateSources,
 					},
 					{

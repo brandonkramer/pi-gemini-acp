@@ -1,5 +1,5 @@
 /** @file Internal stored-result route used by the gemini_results umbrella tool. */
-import { type Static, Type } from "@earendil-works/pi-ai";
+import { type Static, StringEnum, Type } from "@earendil-works/pi-ai";
 
 import { getStoredResult } from "../storage/results.ts";
 import type { ToolRenderResultOptions } from "../tools/define.ts";
@@ -23,7 +23,7 @@ import {
 	type StoredResultShapeContext,
 } from "./shape.ts";
 
-const resultsGetViewSchema = Type.Enum({ overview: "overview", source: "source", raw: "raw" });
+const resultsGetViewSchema = StringEnum(["overview", "source", "raw"] as const);
 
 const resultsGetParamsSchema = Type.Object({
 	responseId: Type.String({ description: "Stored result responseId." }),
@@ -170,7 +170,7 @@ function formatError(error: StructuredError, options: ToolRenderResultOptions): 
 	});
 }
 
-function normalizeStoredResultView(view: Params["view"]): StoredResultView | undefined {
+function normalizeStoredResultView(view: unknown): StoredResultView | undefined {
 	if (view === undefined || view === "overview") return "overview";
 	if (view === "source" || view === "raw") return view;
 	return undefined;

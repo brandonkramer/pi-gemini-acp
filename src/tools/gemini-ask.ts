@@ -4,7 +4,7 @@
  */
 import { inspect } from "node:util";
 
-import { type Static, Type } from "@earendil-works/pi-ai";
+import { type Static, StringEnum, Type } from "@earendil-works/pi-ai";
 
 import { askCodeReviewRoute } from "../ask/code-review.ts";
 import { askExtractRoute } from "../ask/extract.ts";
@@ -17,13 +17,7 @@ import { defineGeminiTool } from "./define.ts";
 import { renderGeminiToolCallTitle } from "./gemini-rendering.ts";
 import { errorResult } from "./result.ts";
 
-const ASK_TASK_VALUES = {
-	prompt: "prompt",
-	extract: "extract",
-	summarize: "summarize",
-	translate: "translate",
-	code_review: "code_review",
-} as const;
+const ASK_TASK_VALUES = ["prompt", "extract", "summarize", "translate", "code_review"] as const;
 
 const FOCUS_VALUES = {
 	correctness: "correctness",
@@ -47,7 +41,7 @@ const SUMMARY_STYLE_VALUES = {
 	executive: "executive",
 } as const;
 
-const askTaskSchema = Type.Enum(ASK_TASK_VALUES);
+const askTaskSchema = StringEnum(ASK_TASK_VALUES);
 const severitySchema = Type.Any();
 const summaryStyleSchema = Type.Any();
 
