@@ -2,7 +2,7 @@
  * @file Aggregate Gemini ACP local file and image analysis tool with resource-link preflight
  *   delegation.
  */
-import { type Static, Type } from "@earendil-works/pi-ai";
+import { type Static, StringEnum, Type } from "@earendil-works/pi-ai";
 
 import { analyzeFileRoute } from "../analyze/file.ts";
 import { analyzeImageRoute } from "../analyze/image.ts";
@@ -10,13 +10,8 @@ import type { PiToolShell, ResultEnvelope } from "../types.ts";
 import { defineGeminiTool } from "./define.ts";
 import { renderGeminiToolCallTitle } from "./gemini-rendering.ts";
 
-const analyzeKindSchema = Type.Enum({ file: "file", image: "image" });
-const imageModeSchema = Type.Enum({
-	caption: "caption",
-	objects: "objects",
-	ocr: "ocr",
-	detailed: "detailed",
-});
+const analyzeKindSchema = StringEnum(["file", "image"] as const);
+const imageModeSchema = StringEnum(["caption", "objects", "ocr", "detailed"] as const);
 
 export const geminiAnalyzeSchema = Type.Object({
 	kind: analyzeKindSchema,
@@ -58,7 +53,7 @@ export const geminiAnalyzeTool = defineGeminiTool({
 				imagePath: params.imagePath,
 				imageDataBase64: params.imageDataBase64,
 				mimeType: params.mimeType,
-				mode: params.mode as "caption" | "objects" | "ocr" | "detailed" | undefined,
+				mode: params.mode,
 				instructions: params.instructions,
 				cwd: params.cwd,
 				bypassCache: params.bypassCache,

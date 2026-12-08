@@ -20,7 +20,8 @@ import type { PiToolShell } from "../types.ts";
 import { isRecord } from "../utils/guards.ts";
 import { truncateToolText } from "../utils/text.ts";
 
-const askSummarizeParamsSchema = Type.Object({
+/** Route parameters; gemini_ask reuses these property schemas. */
+export const askSummarizeParamsSchema = Type.Object({
 	content: Type.Optional(
 		Type.String({
 			minLength: 1,
