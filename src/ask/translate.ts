@@ -17,7 +17,8 @@ import type { PiToolShell } from "../types.ts";
 import { isRecord } from "../utils/guards.ts";
 import { truncateToolText } from "../utils/text.ts";
 
-const askTranslateParamsSchema = Type.Object({
+/** Route parameters; gemini_ask reuses these property schemas. */
+export const askTranslateParamsSchema = Type.Object({
 	text: Type.Optional(
 		Type.String({
 			minLength: 1,

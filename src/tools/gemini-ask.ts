@@ -6,11 +6,12 @@ import { inspect } from "node:util";
 
 import { type Static, StringEnum, Type } from "@earendil-works/pi-ai";
 
-import { askCodeReviewRoute } from "../ask/code-review.ts";
+import { askCodeReviewParamsSchema, askCodeReviewRoute } from "../ask/code-review.ts";
 import { askExtractRoute } from "../ask/extract.ts";
 import { askPromptRoute } from "../ask/prompt.ts";
-import { askSummarizeRoute } from "../ask/summarize.ts";
-import { askTranslateRoute } from "../ask/translate.ts";
+import { askSummarizeParamsSchema, askSummarizeRoute } from "../ask/summarize.ts";
+import { askTranslateParamsSchema, askTranslateRoute } from "../ask/translate.ts";
+import { CODE_REVIEW_FOCUS_AREAS, CODE_REVIEW_SEVERITY_THRESHOLDS } from "../prompt/code-review.ts";
 import type { PiToolShell, ResultEnvelope } from "../types.ts";
 import { isNonEmptyString, isRecord } from "../utils/guards.ts";
 import { defineGeminiTool } from "./define.ts";
@@ -19,61 +20,71 @@ import { errorResult } from "./result.ts";
 
 const ASK_TASK_VALUES = ["prompt", "extract", "summarize", "translate", "code_review"] as const;
 
-const FOCUS_VALUES = {
-	correctness: "correctness",
-	security: "security",
-	performance: "performance",
-	maintainability: "maintainability",
-	tests: "tests",
-	api: "api",
-	documentation: "documentation",
-} as const;
-
-const SEVERITY_VALUES = {
-	all: "all",
-	important: "important",
-	blockers: "blockers",
-} as const;
-
-const SUMMARY_STYLE_VALUES = {
-	paragraph: "paragraph",
-	bullets: "bullets",
-	executive: "executive",
-} as const;
+const SUMMARY_STYLE_VALUES = ["paragraph", "bullets", "executive"] as const;
 
 const askTaskSchema = StringEnum(ASK_TASK_VALUES);
-const severitySchema = Type.Any();
-const summaryStyleSchema = Type.Any();
+const focusSchema = StringEnum(CODE_REVIEW_FOCUS_AREAS);
+const severitySchema = StringEnum(CODE_REVIEW_SEVERITY_THRESHOLDS);
+const summaryStyleSchema = StringEnum(SUMMARY_STYLE_VALUES);
+
+const codeReviewParams = askCodeReviewParamsSchema.properties;
+const summarizeParams = askSummarizeParamsSchema.properties;
+const translateParams = askTranslateParamsSchema.properties;
 
 export const geminiAskSchema = Type.Object({
 	task: askTaskSchema,
-	prompt: Type.Optional(Type.Any()),
-	content: Type.Optional(Type.Any()),
-	url: Type.Optional(Type.Any()),
-	schema: Type.Optional(Type.Any()),
-	text: Type.Optional(Type.Any()),
-	batch: Type.Optional(Type.Any()),
-	targetLanguage: Type.Optional(Type.Any()),
-	sourceLanguage: Type.Optional(Type.Any()),
-	tone: Type.Optional(Type.Any()),
-	glossary: Type.Optional(Type.Any()),
-	preserve: Type.Optional(Type.Any()),
-	preservationRules: Type.Optional(Type.Any()),
-	diff: Type.Optional(Type.Any()),
-	code: Type.Optional(Type.Any()),
-	context: Type.Optional(Type.Any()),
-	language: Type.Optional(Type.Any()),
-	filename: Type.Optional(Type.Any()),
-	focus: Type.Optional(Type.Any()),
+	prompt: Type.Optional(
+		Type.String({
+			minLength: 1,
+			description: "Prompt text (prompt) or extraction instructions (extract).",
+		}),
+	),
+	content: Type.Optional(
+		Type.String({
+			minLength: 1,
+			description: "Source text (extract, summarize); summarize accepts content or url.",
+		}),
+	),
+	url: summarizeParams.url,
+	schema: Type.Optional(
+		Type.Object(
+			{},
+			{
+				additionalProperties: true,
+				description:
+					"extract output shape (JSON-schema-like). Supported keywords: type, properties, required, items, additionalProperties, enum, title, description.",
+			},
+		),
+	),
+	text: translateParams.text,
+	batch: translateParams.batch,
+	targetLanguage: Type.Optional(translateParams.targetLanguage),
+	sourceLanguage: translateParams.sourceLanguage,
+	tone: translateParams.tone,
+	glossary: translateParams.glossary,
+	preserve: translateParams.preserve,
+	preservationRules: translateParams.preservationRules,
+	diff: codeReviewParams.diff,
+	code: codeReviewParams.code,
+	context: codeReviewParams.context,
+	language: codeReviewParams.language,
+	filename: codeReviewParams.filename,
+	focus: Type.Optional(
+		Type.Array(focusSchema, { description: "Review focus; defaults to correctness." }),
+	),
 	severityThreshold: Type.Optional(severitySchema),
-	maxFindings: Type.Optional(Type.Any()),
-	sentenceCount: Type.Optional(Type.Any()),
-	bulletCount: Type.Optional(Type.Any()),
-	audience: Type.Optional(Type.Any()),
+	maxFindings: codeReviewParams.maxFindings,
+	sentenceCount: summarizeParams.sentenceCount,
+	bulletCount: summarizeParams.bulletCount,
+	audience: summarizeParams.audience,
 	style: Type.Optional(summaryStyleSchema),
-	maxSourceCharacters: Type.Optional(Type.Any()),
-	useCache: Type.Optional(Type.Any()),
-	bypassCache: Type.Optional(Type.Any()),
+	maxSourceCharacters: summarizeParams.maxSourceCharacters,
+	useCache: Type.Optional(
+		Type.Boolean({ description: "prompt only: opt in to persistent response-cache reuse." }),
+	),
+	bypassCache: Type.Optional(
+		Type.Boolean({ description: "Skip response-cache lookup for this call." }),
+	),
 });
 
 type Params = Static<typeof geminiAskSchema>;
@@ -112,29 +123,19 @@ export const geminiAskTool = defineGeminiTool({
 					onUpdate,
 				);
 			case "summarize":
-				return askSummarizeRoute.execute(
-					toolCallId,
-					params as Parameters<typeof askSummarizeRoute.execute>[1],
-					signal,
-					onUpdate,
-				);
+				return askSummarizeRoute.execute(toolCallId, params, signal, onUpdate);
 			case "translate":
 				return askTranslateRoute.execute(
 					toolCallId,
 					{
 						...params,
 						targetLanguage: params.targetLanguage ?? "",
-					} as Parameters<typeof askTranslateRoute.execute>[1],
+					},
 					signal,
 					onUpdate,
 				);
 			case "code_review":
-				return askCodeReviewRoute.execute(
-					toolCallId,
-					params as Parameters<typeof askCodeReviewRoute.execute>[1],
-					signal,
-					onUpdate,
-				);
+				return askCodeReviewRoute.execute(toolCallId, params, signal, onUpdate);
 		}
 	},
 	renderCall(_args, theme, context) {
@@ -148,7 +149,7 @@ export const geminiAskTool = defineGeminiTool({
 	},
 });
 
-function validateAskTaskOptions(params: Params): PiToolShell | undefined {
+function validateAskTaskOptions(params: Record<string, unknown>): PiToolShell | undefined {
 	if (params.task === "prompt" || params.task === "extract") {
 		const textError =
 			validateStringOption("prompt", params.prompt) ??
@@ -190,9 +191,13 @@ function validateAskTaskOptions(params: Params): PiToolShell | undefined {
 	if (
 		params.task === "code_review" &&
 		params.severityThreshold &&
-		!isAllowedValue(params.severityThreshold, SEVERITY_VALUES)
+		!isAllowedValue(params.severityThreshold, CODE_REVIEW_SEVERITY_THRESHOLDS)
 	) {
-		return invalidAskValue("severityThreshold", params.severityThreshold, SEVERITY_VALUES);
+		return invalidAskValue(
+			"severityThreshold",
+			params.severityThreshold,
+			CODE_REVIEW_SEVERITY_THRESHOLDS,
+		);
 	}
 	if (params.task === "code_review") {
 		const stringError =
@@ -210,9 +215,9 @@ function validateAskTaskOptions(params: Params): PiToolShell | undefined {
 			return invalidAskShape("focus must be an array.");
 		}
 		const invalidFocus = params.focus.find(
-			(value: unknown) => !isAllowedValue(value, FOCUS_VALUES),
+			(value: unknown) => !isAllowedValue(value, CODE_REVIEW_FOCUS_AREAS),
 		);
-		if (invalidFocus) return invalidAskValue("focus", invalidFocus, FOCUS_VALUES);
+		if (invalidFocus) return invalidAskValue("focus", invalidFocus, CODE_REVIEW_FOCUS_AREAS);
 	}
 	return undefined;
 }
@@ -287,35 +292,43 @@ function validateBooleanOption(
 	});
 }
 
-function validateTranslateShape(params: Params): PiToolShell | undefined {
-	if (params.batch !== undefined && !Array.isArray(params.batch)) {
-		return translateShapeError("Batch must be an array.");
+function validateTranslateShape(params: Record<string, unknown>): PiToolShell | undefined {
+	if (params.batch !== undefined) {
+		if (!Array.isArray(params.batch)) {
+			return translateShapeError("Batch must be an array.");
+		}
+		if (params.batch.some((item: unknown) => !isRecord(item) || !isNonEmptyString(item.text))) {
+			return translateShapeError("Every batch item must include non-empty text.");
+		}
 	}
-	if (params.batch?.some((item: unknown) => !isRecord(item) || !isNonEmptyString(item.text))) {
-		return translateShapeError("Every batch item must include non-empty text.");
+	if (params.glossary !== undefined) {
+		if (!Array.isArray(params.glossary)) {
+			return translateShapeError("Glossary must be an array.");
+		}
+		if (
+			params.glossary.some(
+				(entry: unknown) =>
+					!isRecord(entry) || !isNonEmptyString(entry.source) || !isNonEmptyString(entry.target),
+			)
+		) {
+			return translateShapeError("Every glossary entry must include source and target text.");
+		}
 	}
-	if (params.glossary !== undefined && !Array.isArray(params.glossary)) {
-		return translateShapeError("Glossary must be an array.");
+	if (params.preserve !== undefined) {
+		if (!Array.isArray(params.preserve)) {
+			return translateShapeError("Preserve must be an array.");
+		}
+		if (params.preserve.some((value: unknown) => typeof value !== "string")) {
+			return translateShapeError("Every preserve item must be text.");
+		}
 	}
-	if (
-		params.glossary?.some(
-			(entry: unknown) =>
-				!isRecord(entry) || !isNonEmptyString(entry.source) || !isNonEmptyString(entry.target),
-		)
-	) {
-		return translateShapeError("Every glossary entry must include source and target text.");
-	}
-	if (params.preserve !== undefined && !Array.isArray(params.preserve)) {
-		return translateShapeError("Preserve must be an array.");
-	}
-	if (params.preserve?.some((value: unknown) => typeof value !== "string")) {
-		return translateShapeError("Every preserve item must be text.");
-	}
-	if (params.preservationRules !== undefined && !Array.isArray(params.preservationRules)) {
-		return translateShapeError("Preservation rules must be an array.");
-	}
-	if (params.preservationRules?.some((value: unknown) => typeof value !== "string")) {
-		return translateShapeError("Every preservation rule must be text.");
+	if (params.preservationRules !== undefined) {
+		if (!Array.isArray(params.preservationRules)) {
+			return translateShapeError("Preservation rules must be an array.");
+		}
+		if (params.preservationRules.some((value: unknown) => typeof value !== "string")) {
+			return translateShapeError("Every preservation rule must be text.");
+		}
 	}
 	return undefined;
 }
@@ -330,8 +343,8 @@ function translateShapeError(message: string): PiToolShell {
 	});
 }
 
-function isAllowedValue(value: unknown, allowed: Record<string, string>): boolean {
-	return typeof value === "string" && Object.values(allowed).includes(value);
+function isAllowedValue(value: unknown, allowed: readonly string[]): boolean {
+	return typeof value === "string" && allowed.includes(value);
 }
 
 function invalidAskShape(message: string): PiToolShell {
@@ -344,12 +357,8 @@ function invalidAskShape(message: string): PiToolShell {
 	});
 }
 
-function invalidAskValue(
-	name: string,
-	value: unknown,
-	allowed: Record<string, string>,
-): PiToolShell {
-	const allowedValues = Object.values(allowed).join(", ");
+function invalidAskValue(name: string, value: unknown, allowed: readonly string[]): PiToolShell {
+	const allowedValues = allowed.join(", ");
 	return errorResult({
 		code: "GEMINI_ASK_INVALID_PARAMETER",
 		phase: "input_validation",

@@ -37,7 +37,8 @@ const severitySchema = Type.Union([
 	Type.Literal("blockers"),
 ]);
 
-const askCodeReviewParamsSchema = Type.Object({
+/** Route parameters; gemini_ask reuses these property schemas. */
+export const askCodeReviewParamsSchema = Type.Object({
 	diff: Type.Optional(
 		Type.String({
 			description: "Unified diff/patch text; paths are not read.",
